@@ -1,0 +1,216 @@
+==============================================================================
+1. SEASON SHOT AGGREGATES  (Liga ACB 2025-2026, 293 games)
+==============================================================================
+rows total          : 326
+player-team rows    : 321
+season-total rows   : 5 (traded players)
+distinct player ids : 316
+distinct people     : 308  (after merging 9 duplicate ids from player_id_aliases.csv)
+distinct teams      : 18
+
+League totals: 38029 FGA, 17734 FGM (46.6%), 51432 points
+3PT: 16115 attempts (42.4% of all FGA), 35.1% accuracy
+
+-- Shot value by zone (league-wide, points per shot) --
+zone                    FGA      FG%      PPS    share
+restricted area        8645    67.8%    1.355    22.7%
+paint non-RA           8894    49.3%    0.987    23.4%
+mid range              4017    40.6%    0.811    10.6%
+corner 3               3419    37.8%    1.134     9.0%
+above break 3         11879    35.1%    1.054    31.2%
+
+-- Effect of defensive pressure (contest level) --
+contest           FGA      FG%      PPS    share
+open             8430    60.4%    1.373    22.2%
+light            2672    51.4%    1.180     7.0%
+average         10515    45.9%    1.129    27.6%
+plus            14023    43.3%    0.970    36.9%
+blocked          1479     0.0%    0.000     3.9%
+
+-- Top 12 scorers (>=150 FGA) by points per shot --
+player                     team                      GP   FGA    PPS   eFG%   3PAr
+Giorgi Shermadini          Lenovo Tenerife           28   186  1.517  70.4%   0.0%
+Artem Pustovyi             BC MoraBanc Andorra       31   196  1.446  66.6%   2.0%
+Willy Hernangomez          BC Barcelona              33   158  1.389  65.8%   1.3%
+Danko Brankovic            Leche Rio Breogan         34   247  1.384  66.8%  17.4%
+Devontae Cacok             CB UCAM Murcia            29   197  1.371  67.5%   0.5%
+Martinas Geben             Basquet Girona            34   228  1.370  64.7%  25.9%
+Mihajlo Andric             Leche Rio Breogan         30   182  1.366  65.9%  67.6%
+Mamadi Diakite             Bitci Baskonia            31   192  1.349  63.8%  35.9%
+Martin Krampelj            Bilbao Basket             33   170  1.338  63.2%  38.8%
+Jaime Pradilla             Valencia BC               29   199  1.337  64.8%  31.7%
+Luka Bozic                 Coviran Granada           34   284  1.336  55.1%  19.7%
+Aleksander Balcerowski     Malaga                    33   189  1.335  64.3%   8.5%
+
+-- Most 'created' shot diets: highest off-dribble share (>=200 FGA) --
+player                     team                     FGA OD share   OD PPS  C&S PPS
+DeWayne Russell            Leche Rio Breogan        278    89.2%    0.996    0.870
+Dominik Mavra              Leche Rio Breogan        240    86.8%    1.019    1.413
+Caleb Agada                ICG Forca Lleida         271    85.8%    0.822    0.925
+Melwin Jan Pantzar         Bilbao Basket            222    85.3%    1.170    1.200
+Shannon Evans              BC MoraBanc Andorra      319    84.8%    0.970    1.260
+Marcelinho Huertas         Lenovo Tenerife          325    84.8%    1.191    1.005
+Trae Bell-Haynes           Casademont Zaragoza      208    81.2%    1.083    1.389
+Isaiah Wong                Dreamland Gran Canaria   319    80.8%    1.195    0.894
+David Dejulius             CB UCAM Murcia           415    80.2%    1.119    1.236
+Otis Livingston II         Basquet Girona           376    79.6%    1.024    1.180
+
+==============================================================================
+2. EVENT-LEVEL ANALYSIS  (10 sample games, Dynamic Events)
+==============================================================================
+
+-- Event volume across all 10 games --
+  chance_players       20540  (2054.0 per game)
+  matchups             14416  (1441.6 per game)
+  dribbles             13962  (1396.2 per game)
+  touches               6662  ( 666.2 per game)
+  passes                4786  ( 478.6 per game)
+  chances               2055  ( 205.5 per game)
+  possessions           1564  ( 156.4 per game)
+  picks                 1520  ( 152.0 per game)
+  shots                 1459  ( 145.9 per game)
+  off_ball_screens      1103  ( 110.3 per game)
+  rebounds               768  (  76.8 per game)
+  drives                 660  (  66.0 per game)
+  closeouts              601  (  60.1 per game)
+  fouls                  443  (  44.3 per game)
+  free_throws            430  (  43.0 per game)
+  handoffs               417  (  41.7 per game)
+  turnovers              248  (  24.8 per game)
+  isolations             180  (  18.0 per game)
+  posts                  105  (  10.5 per game)
+  timeouts                65  (   6.5 per game)
+
+-- Per game: chances vs possessions, and score rebuilt from events --
+gameId     chances possessions   shots   score (teamId:pts)       vs official
+114086         195         151     139   1326:97 1328:75          OK
+114099         208         157     150   1315:77 1316:71          OK
+114169         214         152     148   1334:80 1336:77          OK
+114234         209         166     144   1322:88 1331:84          OK
+114243         216         157     159   1319:68 1330:83          OK
+178442         221         173     158   1332:98 1335:102         OK
+179612         201         153     145   1325:96 1339:89          OK
+184439         204         159     142   1333:95 1338:90          OK
+188630         182         143     133   1328:69 1340:91          OK
+191313         205         153     141   1322:94 1331:95          OK
+10 of 10 games rebuild the official final score exactly.
+
+-- Shot quality model inputs: defender distance vs. conversion --
+def dist       FGA     FG%      PPS     avg SQ
+<2 ft          238   38.7%    0.790       39.6
+2-4 ft         569   41.8%    0.896       43.1
+4-6 ft         342   41.5%    1.003       43.5
+6-10 ft        214   43.0%    1.131       45.1
+10+ ft          70   47.1%    1.200       49.0
+
+-- Does the shotQuality model track reality? (deciles of shotQuality) --
+decile    SQ range     FGA     FG%      PPS
+1           2-  25     143   19.6%    0.455
+2          25-  30     143   21.7%    0.545
+3          30-  34     143   28.0%    0.741
+4          34-  36     144   29.2%    0.743
+5          36-  39     143   37.1%    0.993
+6          39-  42     143   32.9%    0.860
+7          42-  46     144   48.6%    1.153
+8          46-  54     143   55.2%    1.161
+9          54-  72     143   61.5%    1.231
+10         73- 100     144   82.6%    1.653
+
+-- Shot type effectiveness (all 10 games, min 20 attempts) --
+complexShotType        FGA     FG%      PPS  avg dist
+layup                  486   50.2%    1.004       3.6
+dribblePullUp          277   33.6%    0.838      19.9
+catchAndShoot          230   32.2%    0.943      23.3
+offMove                141   38.3%    1.085      22.7
+floater                 71   26.8%    0.535      10.5
+hook                    69   39.1%    0.783       6.8
+dunk                    42   83.3%    1.667       3.7
+tip                     38   52.6%    1.053       2.7
+stepback                30   50.0%    1.367      21.9
+unknown                 26   34.6%    0.885       nan
+
+-- Pick-and-roll: defensive coverage frequency and outcome --
+total pick events: 1520, of which direct: 823 (54.1%)
+
+  Ball-handler defender coverage (bhrDefType)
+  type               count   share   hdlr TO   scr tag
+  over                 567   68.9%      4.9%     28.7%
+  under                125   15.2%      5.6%     17.6%
+  switch               119   14.5%      8.4%     28.6%
+  ice                   10    1.2%      0.0%     70.0%
+  blitz                  2    0.2%      0.0%      0.0%
+
+  Screener defender coverage (scrDefType)
+  type               count   share   hdlr TO   scr tag
+  soft                 363   44.1%      4.4%     24.5%
+  show                 327   39.7%      5.8%     29.1%
+  switch               119   14.5%      8.4%     28.6%
+  ice                   10    1.2%      0.0%     70.0%
+  none                   2    0.2%      0.0%     50.0%
+  blitz                  2    0.2%      0.0%      0.0%
+
+  Where the pick is set (locationType)
+  type               count   share   hdlr TO   scr tag
+  middle               554   67.3%      5.4%     26.5%
+  wing                 176   21.4%      5.1%     25.0%
+  stepUp                93   11.3%      6.5%     37.6%
+
+  Direct-pick outcome tags (bhrOutcomes / scrOutcomes)
+  handler:PASS              436 ( 53.0% of direct picks)
+  handler:PASS_SCR          227 ( 27.6% of direct picks)
+  handler:FGX               188 ( 22.8% of direct picks)
+  handler:FGM               142 ( 17.3% of direct picks)
+  handler:AST0              141 ( 17.1% of direct picks)
+  handler:AST               114 ( 13.9% of direct picks)
+  screener:FGM               75 (  9.1% of direct picks)
+  handler:FGX3               73 (  8.9% of direct picks)
+  handler:AST2               72 (  8.7% of direct picks)
+  screener:PASS              61 (  7.4% of direct picks)
+  screener:FGX               57 (  6.9% of direct picks)
+  handler:ASTF               50 (  6.1% of direct picks)
+  handler:FOUL               48 (  5.8% of direct picks)
+  handler:TO                 45 (  5.5% of direct picks)
+
+-- Drives: how they end --
+  endType=shotNearBasket          246 ( 37.3%)
+  endType=kickout                 184 ( 27.9%)
+  endType=pullup                   96 ( 14.5%)
+  endType=interiorPass             64 (  9.7%)
+  endType=stoppage                 29 (  4.4%)
+  endType=turnover                 28 (  4.2%)
+  endType=pullout                  13 (  2.0%)
+total drives: 660 (66.0 per game)
+
+==============================================================================
+3. TRACKING DATA QUALITY & LOAD  (game 114086, 25 fps)
+==============================================================================
+frames parsed          : 124796  (83.2 min of video)
+frames with players    : 92188 (73.9%)
+frames with ball       : 92188 (73.9%)
+player position rows   : 921880
+directly detected      : 80.7%  (rest extrapolated)
+mean predError         : 1.52 ft   (p50 0.90 / p95 4.90)
+  detected positions   : mean 0.84 ft
+  extrapolated         : mean 4.36 ft
+speed: mean 4.92 ft/s, p95 13.43, max 39.24  <- smooth before use
+ball height z: mean 3.83 ft, p95 10.47, max 16.99
+frames per period      : {1: 32019, 2: 34084, 3: 29129, 4: 29564}
+
+-- Physical load: top 10 by distance covered (tracked frames only) --
+player                      jersey     frames    minutes dist (ft)
+Kur Kuath                       23      71860       47.9     13477
+Isaiah Wong                      2      64552       43.0     12659
+Matteo Spagnolo                 10      57611       38.4     11128
+Kassius Robertson               30      43758       29.2      9896
+Nico Brussino                    9      48775       32.5      9807
+Markus Howard                    0      47166       31.4      9196
+Timothe Luwawu-Cabarrot          9      46963       31.3      9036
+Trent Forrest                   11      47162       31.4      8922
+Gytis Radzevicius               17      38811       25.9      8528
+Pierre Pelos                    13      44485       29.7      8508
+
+players tracked at least once: 23
+
+==============================================================================
+Done.
+==============================================================================

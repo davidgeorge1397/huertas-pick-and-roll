@@ -1,0 +1,31 @@
+# The data is not part of the submission. It is cloned separately (see README.md).
+opendata-basketball/
+
+# Video production files: kept on the author's computer, not published.
+NARRATION.md
+SLIDE-BY-SLIDE.md
+VIDEO-SCRIPT.md
+PUBLISHING.md
+video_assets/
+
+# Stray scratch file
+minutes
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local scratch output
+my_report.txt
+*.bak
+*.bak_*
+
+# Video files
+*.mp4
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

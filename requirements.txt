@@ -1,0 +1,8 @@
+# The main study (analysis/project.py, analyze.py, scouting.py, shot_quality.py)
+# needs NO packages: it uses only the Python standard library.
+#
+# The packages below are only for the optional extras.
+matplotlib>=3.5        # docs/make_charts.py
+numpy>=1.21            # ml_analysis/*.py
+scikit-learn>=1.0      # ml_analysis/*.py
+python-docx>=0.8       # docs/make_work_report.py (Word report)

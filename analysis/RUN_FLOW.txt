@@ -1,0 +1,517 @@
+RUN FLOW - HOW THIS PROJECT IS EXECUTED, FROM ZERO TO REPORT
+==============================================================
+
+This file documents, step by step, what actually happens when you run the
+main analysis script, in the exact order the computer does it. It was
+produced by reading analysis/project.py and analysis/analyze.py and by
+actually executing the script end to end (see "ACTUAL RUN" below).
+
+------------------------------------------------------------------------------
+0. THE TERMS USED IN THIS FILE
+------------------------------------------------------------------------------
+
+Every term in this project is defined in analysis/GLOSSARY.md. Below are the
+ones that appear on this page, so you can read it without jumping away.
+
+RUNNING THE CODE
+
+  script         A file of code you run. Here: project.py, analyze.py.
+  Python         The programming language the scripts are written in.
+  interpreter    The program that reads a Python file and carries out its
+                 instructions line by line.
+  shell          The text window where you type commands (cmd on Windows).
+  cd             "Change directory" - the command that moves the shell into
+                 a particular folder.
+  stdout         "Standard output" - the normal text a program prints.
+  stderr         "Standard error" - where a program prints error messages.
+  > and 2>&1     ">" means "write the output into a file instead of showing
+                 it on screen". "2>&1" adds "and put the error messages into
+                 the same file too".
+  exit code      A number the program returns when it finishes. 0 means
+                 success; anything else means something went wrong.
+  virtual environment / pip install
+                 The usual ways of installing extra Python add-ons. Neither
+                 is needed for project.py and analyze.py - they use only what
+                 Python ships with, on purpose, so they still run years from
+                 now. (The optional extras are listed in section 6.)
+  pandas / numpy Popular Python data-analysis add-ons, deliberately not used
+                 by project.py and analyze.py.
+  docstring      The block of explanatory text at the top of a Python file.
+  import         Loading a toolkit of ready-made code so the script can use
+                 it. All imports in project.py are from Python's built-in
+                 library.
+  constant       A value set once near the top of the file and then used
+                 throughout, e.g. SUBJECT = "Marcelinho Huertas".
+  helper function
+                 A small reusable piece of code that does one job, such as
+                 computing an average or drawing a bar.
+  main()         The function that calls all the analysis steps in order.
+                 Nothing actually runs until it is reached.
+  streaming      Reading a huge file one line at a time and discarding each
+                 line after use, so memory stays small however big the file.
+  ASCII          The basic English character set - plain letters, digits and
+                 punctuation. The charts are drawn with #, x, O and . so they
+                 display correctly in any text window.
+  read-only      The script only reads the data; it never changes or deletes
+                 any of it.
+
+THE DATA
+
+  CSV            A plain-text spreadsheet file, the kind Excel opens.
+  JSON           A plain-text format for structured, labelled data.
+  JSONL (.jsonl) "JSON Lines" - one complete JSON record per line, which is
+                 what makes streaming possible.
+  .gz / gzip     A compression format. One game's position file is 30-44 MB
+                 compressed (344 MB for the ten files) and far larger once
+                 unpacked.
+  DictReader     The standard Python tool that reads a CSV row into labelled
+                 fields.
+  utf-8-sig      A text encoding setting. The "sig" part quietly discards an
+                 invisible marker some programs put at the start of a file,
+                 which would otherwise corrupt the first column name.
+  BOM            That invisible marker (a "byte order mark").
+  aggregates     Pre-summed season totals, one row per player per team.
+  dynamic events The per-game event layer: 20 lists (shots, picks, drives,
+                 free throws, possessions, chances...) covering everything
+                 that happened.
+  event family   One of those 20 lists - "shots" is a family.
+  frame          One snapshot of where everyone was standing at one instant.
+  fps            Frames per second. This data is 25 fps, so roughly 120,000
+                 to 175,000 frames per game (154,021 in the game the script
+                 streams in step 3D).
+  isDetected     A flag that is 1 when the software genuinely saw the player
+                 in that frame and 0 when it guessed his position. Seen
+                 positions average 0.84 ft of error, guessed ones 4.36 ft,
+                 so all speed measurements use seen positions only.
+  teleport glitch
+                 When the software briefly loses a player and re-finds him
+                 elsewhere, his position appears to jump, implying impossible
+                 speeds. Jumps of 2 ft or more in one frame are discarded.
+  KNOWN_ISSUES.md
+                 A file the dataset's publisher ships listing their own
+                 data's flaws.
+  "total" rows   A player who changed clubs mid-season gets one row per club
+                 plus a third "total" row. Summing naively counts him twice,
+                 so these rows are always excluded.
+  player_id      A number identifying a player in the event and tracking
+                 files. The season CSVs use names, so the script looks the
+                 number up in each game's roster (a person's id can differ
+                 from game to game, so it is never reused across games).
+
+THE BASKETBALL
+
+  pick / screen  Same thing: a teammate deliberately stands in the path of
+                 the defender guarding the ball, who runs into him and loses
+                 a step.
+  ball handler   The player with the ball - the one who uses the screen.
+  direct pick    A pick that the data provider flags as "direct": the ball
+                 handler or the screener shot, was assisted or was fouled
+                 right after the screen. About half of all pick events
+                 (52-54%) are direct, and the pick aggregates count direct
+                 picks only. That is the provider's flag, not a judgement
+                 made by this project.
+  coverage       The defence's choice of how to handle the screen: over
+                 (chase over the top), under (short cut behind), switch (the
+                 two defenders trade assignments), ice (refuse the screen,
+                 force him sideways), blitz (both defenders attack the ball).
+  PPP            "Points per pick" - each time he uses a screen, how many
+                 points his team scores on average. The central metric.
+                 0.715 is average for a busy handler; 0.914 was his season
+                 figure; 0.676 is what he drops to against a switch.
+  defender distance
+                 How far the nearest defender was when a shot went up,
+                 measured from the tracking data.
+
+THE METHOD
+
+  hypothesis     A specific, checkable claim written down before looking at
+                 the answer.
+  H1             The claim being tested: his production depends on coverage.
+  H0             The "null hypothesis", i.e. the boring default: his
+                 efficiency is flat across coverages. "Rejecting H0" means
+                 the data was inconsistent enough with the boring
+                 explanation that we stop believing it.
+  decision rule / threshold
+                 The line agreed in advance (0.15 PPP) above which the
+                 effect counts as real rather than noise. Fixing it
+                 beforehand stops you picking a flattering number later.
+  spread         Best value minus worst value.
+  standard error The typical size of the sampling noise on a number that was
+                 estimated from a limited number of events.
+  peer group     The comparison set - handlers with 250+ direct picks (26 of
+                 them) - so the subject's numbers are judged relatively.
+  minimum-volume gate
+                 Discarding any figure built on too few events (250+ picks
+                 for the peer group, 20+ for a coverage split).
+  standard deviation
+                 A measure of how scattered a set of numbers is.
+  z-score        How unusual one value is, counted in standard deviations
+                 from the group average.
+  Pearson correlation
+                 How strongly two things move together, from -1 to +1.
+                 0 means unrelated.
+  percentile / p95
+                 Position in a ranked group out of 100. p95 is the
+                 95th-percentile value, used as "typical top speed" because
+                 the single highest reading is usually a glitch.
+  Wilson interval
+                 Honest error bars on a percentage from a small sample:
+                 wide when the sample is small, narrow when it is large.
+  score reconciliation / ground truth
+                 Rebuilding the final scores from raw events and comparing
+                 them with the official results - checking the data against
+                 external fact rather than against itself.
+  grain          What one row of a table represents. Here: one player, one
+                 team, one season.
+
+------------------------------------------------------------------------------
+1. THE COMMAND THAT WAS RUN
+------------------------------------------------------------------------------
+
+
+    cd c:\Integration\data_analyze_b
+    python analysis\project.py > my_report.txt 2>&1
+
+- "cd ..." moves the shell into the project's root folder. The script finds
+  its data relative to its own location, so it also works from any other
+  folder, but this is the way the README documents it.
+- "python analysis\project.py" starts the Python interpreter on the main
+  analysis file. There is no virtual environment, no pip install, no
+  pandas/numpy - the script is plain standard-library Python by design
+  (see the "WHAT YOU NEED" paragraph of the file's own docstring).
+- "> my_report.txt 2>&1" redirects everything the script prints (stdout) and
+  any error messages (stderr) into a text file instead of the screen, so the
+  full report can be reviewed afterwards. Choose a NEW file name: the files
+  analysis\project_report.txt, run_output.txt and run_demo_output.txt are
+  saved reference copies and would be overwritten by a careless ">".
+- Exit code is 0 on success. A fresh run prints about 580 lines (582 when
+  this page was last checked). The saved reference copies in analysis\ were
+  regenerated from the current scripts (582 lines for project.py, 216 for
+  analyze.py), so a fresh run should reproduce them line for line.
+
+Alternative/simpler analysis script in the same folder:
+    python analysis\analyze.py
+This is a shorter, more "raw data dump" style script (no hypothesis, no
+narrative) - useful for a quick look at the same datasets.
+
+------------------------------------------------------------------------------
+2. WHAT HAPPENS THE MOMENT YOU PRESS ENTER (import / setup phase)
+------------------------------------------------------------------------------
+
+Before any analysis logic runs, Python executes the top of project.py
+top-to-bottom:
+
+  a) Imports standard library modules only: csv, gzip, json, math, os,
+     and defaultdict from collections. Nothing needs to be pip-installed.
+  b) Computes HERE = the folder the script lives in (analysis\), then
+     builds absolute paths to the data:
+         ROOT     = ..\opendata-basketball\data
+         AGG      = ROOT\aggregates        (season CSV totals)
+         MATCHES  = ROOT\matches           (per-game JSON + gzipped tracking)
+  c) Raises csv.field_size_limit to 10,000,000 so very long CSV fields
+     (long text columns) don't crash the reader.
+  d) Sets the constants that define WHAT is being analyzed in this run:
+         SUBJECT      = "Marcelinho Huertas"
+         SUBJECT_TEAM = "Lenovo Tenerife"
+     (Changing these two lines re-targets the report at a different player,
+     as explained in the file's own docstring. DEFAULT_SUBJECT remembers who
+     the wording of steps 4 and 5 was written for: with another subject the
+     numbers are recomputed and a notice asks you to re-read each sentence.)
+  e) Sets every analysis parameter in one place, so the printed text and the
+     code can never disagree: COVERAGES, PEER_MIN_PICKS = 250,
+     MIN_COVERAGE_PICKS = 20, PEER_COVERAGE_MIN_PICKS = 30,
+     SPREAD_THRESHOLD = 0.15, TRACKING_FPS = 25, MAX_STEP_FT = 2.0,
+     MIN_SPEED_SAMPLES = 5000, the season-coverage note (293 of 327 games)
+     and the court geometry used by the shot chart.
+  f) Defines about 30 small helper functions: to_float, num, load_csv,
+     real_rows, print_section_banner, print_subsection_heading, ascii_bar,
+     mean, percentile, pearson_correlation, wilson_confidence_interval,
+     points_per_pick_se, ordinal, possessive, fmt_pct, coverage_rate,
+     game_ids, load_events, load_game_data, official_scores, alias_map,
+     subject_ids_by_game, main_screener, pick_deep_dive_game,
+     league_mean_defender_distance, subject_row, best_peer_mark,
+     narrative_notice, ascii_axis_ticks and ascii_scatter. Nothing calls
+     them yet: function definitions only register the code, and nothing
+     runs until main() is reached.
+
+Only after all of that does the bottom of the file execute:
+
+    if __name__ == "__main__":
+        main()
+
+main() first checks that the data folder exists (it stops with a readable
+message if not) and then calls each analysis step function in a fixed
+order: step1, step2, step3a, step3b, step3c, step3d, step4, step5 (eight
+calls, which the report groups as Steps 1 to 5). This is the real "flow"
+of the program.
+
+------------------------------------------------------------------------------
+3. THE STEP FUNCTIONS CALLED BY main() (EIGHT CALLS, FIVE NUMBERED STEPS)
+------------------------------------------------------------------------------
+
+STEP 1 - step1_objective()
+    Prints the subject, the business question, the H1/H0 hypotheses and the
+    decision rule (reject H0 if the PPP spread between his best and worst
+    trusted coverage exceeds 0.15). It does read the picks table once, so
+    that the "why this subject" paragraph quotes real numbers (664 direct
+    picks, volume rank 1, 0.914 PPP, rank 1 of the 26 handlers with 250+
+    picks) instead of hard-coded ones. The decision rule is stated as the
+    only thing that decides; the peer cross-check and the Wilson intervals
+    are reported next to it to show how far the finding can be trusted.
+
+STEP 2 - step2_data_audit()
+    First real data access of the run.
+      - load_csv() opens and parses:
+          acb_shotsaggregates_20252026.csv       (326 rows)
+          acb_picksaggregates_20252026.csv       (319 rows)
+          acb_drivesaggregates_20252026.csv      (301 rows)
+        each via Python's csv.DictReader (utf-8-sig encoding, so a leading
+        BOM doesn't break the first column name). The row counts include the
+        "total" roll-up rows, which are removed later.
+      - game_ids() lists the subfolders of opendata-basketball\data\matches
+        (10 folders = 10 fully tracked sample games).
+      - 2.1 prints an inventory table (rows/cols/grain of each source).
+      - 2.2 runs 4 data-quality checks (a)-(d):
+          (a) reads player_id_aliases.csv through alias_map(): 9 people
+              carry two ids (18 rows in the file). It then tests whether
+              merging the duplicate ids could change the peer group, and
+              reports that it does not (still 26 handlers)
+          (b) counts the 5 "total" rows (traded players), which are
+              excluded from all sums to avoid double counting
+          (c) checks (player_id, team_id) pairs are unique: 314 rows, 314
+              unique keys, no duplicate rows that would silently double
+              sums
+          (d) sums the 5 coverage-specific pick columns and compares the
+              result with the stated total (22,085 vs 22,083, so 99.99% of
+              the picks are accounted for)
+      - 2.3 ground-truth validation: for each of the 10 tracked games, it
+        opens <gameId>_dynamic_events.json and <gameId>_game_data.json,
+        rebuilds the final score purely from made shots (2 or 3 points)
+        plus made free throws (ignoring any pre-computed score field, per
+        the dataset's own KNOWN_ISSUES.md warning), and compares it with the
+        OFFICIAL score in data\matches.json via official_scores(). All 10
+        of 10 games reproduce the official score exactly. (If matches.json
+        is missing the script says so instead of guessing.)
+      - 2.4 prints the preparation rules applied everywhere else in the
+        script (exclude "total" rows, use points-per-pick not raw FG%,
+        minimum sample-size gates, Wilson confidence intervals, tracking
+        speeds from directly detected positions only).
+
+STEP 3A - step3a_context()
+    Reloads the picks aggregate CSV, filters to real_rows() (drops
+    "total" rows), builds the peer group = handlers with >=250 direct
+    picks (26 of them), finds the subject's own row (subject_row()), and:
+      - prints a ranked usage table (picks and PPP per handler) with the
+        subject's row marked "<<<"
+      - computes the peer-group average PPP (0.715), the subject's rank
+        (1 of 26) and the Pearson correlation between volume and
+        efficiency across the peer group (r = 0.382) to show that being #1
+        in both is not a trivial consequence of how the peer group was cut.
+    Returns (subject, peer_group, peer_avg_ppp) to be reused by later steps.
+
+STEP 3B - step3b_coverage(subject, peer_group, peer_avg_ppp)
+    THE core hypothesis test.
+      - 3B.1 pulls the subject's pick counts for each of the 5 coded
+        defensive coverages (over/under/switch/ice/blitz) straight out of
+        his CSV row (columns handler_picks_vs_<coverage>) and shows how
+        often opponents chose each one.
+      - 3B.2 prints his points-per-pick for each coverage (columns
+        handler_points_per_pick_vs_<coverage>). Any coverage with fewer than
+        20 picks is suppressed as unreliable (ice has 2 picks, blitz 1).
+      - 3B.3 finds his best and worst coverage (under 1.160, switch 0.676),
+        computes the spread (0.484) and its approximate standard error
+        (0.127, so the spread is 3.8 standard errors), and compares the
+        spread with the pre-registered 0.15 threshold from Step 1 to reject
+        or retain H0. Only the spread against the threshold decides.
+      - 3B.4 cross-checks that the finding is not a fluke specific to the
+        subject: it recomputes the same "worst coverage minus own season
+        average" delta for every peer with >=30 picks against that coverage
+        (all 26 qualify), then reports the peer-group mean (-0.024) and
+        standard deviation (0.122), the subject's z-score (-1.75) and his
+        rank (2nd most hurt of 26). It then prints an honest reading: the
+        league-wide effect is small, 14 of 26 handlers are hurt, a few
+        (Kendrick Perry, Trent Forrest) do better against a switch, and a
+        NOISE WARNING - one handler's delta carries a standard error of
+        about 0.11 PPP (his own 0.09), the same order as the spread across
+        handlers, so the z-score overstates how unusual he is.
+        ml_analysis/ml_project.py (Model 2) applies an empirical-Bayes
+        shrinkage that pulls his -0.238 to about -0.07.
+    Returns a dict of findings (worst, best, reliable PPP and picks per
+    coverage, spread, the H0 decision, and the 3B.4 summary) that later
+    steps reuse so they never recompute or re-type a number.
+
+STEP 3C - step3c_mechanism(subject, worst_coverage, best_coverage)
+    Explains WHY the worst coverage works, using only the subject's own
+    CSV row. No new files are opened here - all columns come from the same
+    picks-aggregate row already loaded. Five tables, each limited to the
+    coverages with 20+ picks and tagged "<- worst" / "<- best":
+      3C.1 role split: shot/pass/assist/turnover/score rates per coverage
+      3C.2 shot profile: 2pt vs 3pt attempt rate and FG% per coverage
+      3C.3 passing quality: assist rate, assist-to-screener and
+           assist-opportunity rate
+      3C.4 PPP and score rate by screen location (middle/wing/stepUp)
+      3C.5 Wilson 95% intervals on the score rate per coverage, with a
+           printed verdict on whether the worst coverage's interval lies
+           entirely below the others
+
+STEP 3D - step3d_tracking(worst_coverage)
+    Verification against raw per-game data (the heaviest I/O in the run).
+      - subject_ids_by_game() scans the 10 game_data.json rosters and
+        returns the subject's numeric playerId for each game he is in. The
+        id is looked up game by game because a person's id can differ
+        between games. He is in one tracked game (id 59122 in game 184439).
+      - pick_deep_dive_game() chooses the game for the deep dive: the
+        tracked game where he handled the most direct picks (ties go to the
+        lowest game id). The game is therefore chosen from the data, not
+        hard-coded.
+      - 3D.1 lists every direct pick he handled in that game with its
+        coverage, screen location and outcome (58 picks as handler, 38 of
+        them direct), and 3D.2 gives a tiny per-coverage count of
+        FGM- and TO-tagged picks labelled "mechanism, not proof" (the
+        tags cover the rest of the chance: 18 FGM-tagged picks come from
+        8 distinct chances).
+      - 3D.3 lists every shot he took with its tracking-measured defender
+        distance (17 shots; mean 5.26 ft against 4.38 ft league-wide for all
+        shots in the same 10 games).
+      - 3D.4 opens <gameId>_tracking_data.jsonl.gz with gzip.open() and
+        streams it line by line (one JSON object per video frame, 25 frames
+        per second, 154,021 frames in this game). For every frame it
+        accumulates:
+          - speed samples, filtered to isDetected == 1 only (extrapolated
+            positions are ignored for speed)
+          - frames on court and running distance covered, using every
+            tracked frame but discarding any single-frame jump of 2 ft or
+            more (which would imply more than 50 ft/s) and restarting the
+            chain after any frame where he is missing
+          - every other tracked player's detected speeds, so that his p95
+            speed can be ranked against the players with more than 5,000
+            detected readings (23 players)
+        Result: 50,192 frames (33.5 minutes), 11,175 ft, mean speed
+        5.76 ft/s, p95 13.49 ft/s, p99.9 19.62 ft/s, p95 rank 18 of 23
+        (22% of the others are slower).
+      - If he is in the slowest third, it prints that this is consistent
+        with a physical reason why a switch works, and that one game is
+        thin evidence: a hint, not a proof. Otherwise it says the tracking
+        gives no support for a speed explanation.
+    If he is in no tracked game the step prints a notice and is skipped.
+    Returns a small dict (game, rank, number of players, percentile, p95)
+    or None; step 5 quotes it.
+
+STEP 4 - step4_visuals(subject, findings, peer_avg_ppp)
+    Draws ASCII-only charts (no plotting library, so the report is
+    reproducible as plain text anywhere). Everything is scaled from the
+    data, nothing is typed in by hand:
+      - 4.1 a bar chart of PPP by coverage vs season baseline vs peer
+        average, with an axis whose tick labels sit under the bars they
+        name (each block = 0.026 PPP in the current run)
+      - 4.2 a usage-vs-vulnerability sentence and table, and a scatter plot
+        drawn by ascii_scatter() (one row = 0.05 PPP, one column = 2%)
+      - 4.3 a half-court ASCII shot chart: for every tracked game he is
+        in (subject_ids_by_game()) it collects his shot locations, bins
+        each (x, y) coordinate into a 52x19 character grid and marks made
+        ("O"), missed ("x") or overlapping ("*") shots, with the hoop
+        marked "H". The run finds 17 shots, 11 made (64.7%), all from the
+        one tracked game he appears in (184439); the last line of the
+        chart says so. Shots beyond the centre line or sideline are drawn
+        on the edge and counted.
+    With a different SUBJECT the step first prints the narrative notice.
+
+STEP 5 - step5_conclusions(subject, peer_group, peer_avg_ppp, findings,
+                           tracking)
+    Pure synthesis from values already computed in earlier steps (the only
+    extra file read is data\matches.json, for the winning margins in 5.3).
+    Sections 5.1 to 5.7:
+      5.1 the verdict on H1 vs H0 (H0 rejected: the 0.484 gap is 3.2 times
+          the 0.150 threshold) and his PPP split by coverage
+      5.2 the mechanism the data is consistent with: shot rate falls, pass
+          rate jumps, 2-point FG% drops, the 3-point rate rises, turnovers
+          rise, the speed hint from Step 3D - and the nuance that his
+          assist rate does not fall. Stated as an association, not proof
+          of cause
+      5.3 the scouting report (primary and secondary instruction), an
+          expected-value estimate of the change (about 5.8 points per game
+          on his picks alone, against 10 sample games decided by 8.9 points
+          on average) and four caveats, including that the figure is best
+          read as an upper bound
+      5.4 the counter-strategy for the subject's own team
+      5.5 roster and recruitment relevance
+      5.6 explicitly stated limitations (sample sizes, offence-only data,
+          model-made coverage labels, the effect is not league-wide, 293 of
+          327 season games included)
+      5.7 next steps
+
+------------------------------------------------------------------------------
+4. DATA SOURCES TOUCHED, IN THE ORDER THEY ARE FIRST OPENED
+------------------------------------------------------------------------------
+
+  1. opendata-basketball/data/aggregates/acb_picksaggregates_20252026.csv
+     (Step 1, to quote real numbers)
+  2. opendata-basketball/data/aggregates/acb_shotsaggregates_20252026.csv
+  3. opendata-basketball/data/aggregates/acb_drivesaggregates_20252026.csv
+     (2 and 3: Step 2 inventory)
+  4. opendata-basketball/data/matches/<first game>/*_dynamic_events.json
+     (Step 2 inventory: counts the 20 event families)
+  5. opendata-basketball/data/player_id_aliases.csv  (check 2.2 a)
+  6. opendata-basketball/data/matches.json  (official scores, check 2.3)
+  7. opendata-basketball/data/matches/<10 game folders>/*_dynamic_events.json
+     and *_game_data.json  (score reconciliation in Step 2; rosters again
+     in subject_ids_by_game(); events again for the league-wide defender
+     distance in 3D.3 and for the shot chart in 4.3)
+  8. opendata-basketball/data/matches/184439/184439_tracking_data.jsonl.gz
+     (streamed, not loaded fully into memory - this is why the run is the
+     slowest part of the script: 154,021 frames, each listing the
+     position and speed of every tracked player)
+  9. opendata-basketball/data/matches.json again (winning margins, 5.3)
+
+The script never writes to any of these files - everything is read-only;
+all output is console text that you can redirect into a file of your choice.
+
+------------------------------------------------------------------------------
+5. ACTUAL RUN PERFORMED FOR THIS DOCUMENT
+------------------------------------------------------------------------------
+
+Command executed (output redirected to a scratch file outside the project, so
+that no saved report was overwritten):
+    cd c:\Integration\data_analyze_b
+    python analysis\project.py > <scratch file> 2>&1
+
+Result:
+    Exit code: 0 (success)
+    Lines produced: 582
+    Run time: about 3 to 12 seconds depending on the machine (3.3 s in the latest check)
+
+This confirms the script runs cleanly end-to-end on this machine with only
+the standard Python 3 interpreter already installed - no extra setup was
+needed, matching what the script's own docstring promises. The same check
+was made for analysis\analyze.py (roughly 9 seconds, exit code 0).
+
+------------------------------------------------------------------------------
+6. QUICK REFERENCE - WHAT TO RUN FOR WHICH PURPOSE
+------------------------------------------------------------------------------
+
+  Full narrative hypothesis-driven report (this document's subject):
+      python analysis\project.py
+      python analysis\project.py > my_report.txt   (save to a new file)
+
+  Quick raw-data dump across the whole league + 10 sample games
+  (no hypothesis, just descriptive stats):
+      python analysis\analyze.py
+      python analysis\analyze.py > my_overview.txt
+
+  Charts as image files (needs matplotlib; imports project.py for the
+  numbers, so the pictures cannot disagree with the report):
+      python docs\make_charts.py
+      python docs\make_charts.py --out some\folder   (write the PNGs there
+                                                      instead of docs\images)
+
+  Documentation self-check (read-only; exit code 0 = passed, 1 = problems
+  found, 2 = file could not be read):
+      python docs\check_doc.py [optional\path\to\file.md]
+
+  Machine-learning follow-up (needs numpy and scikit-learn; see
+  ml_analysis\README.md):
+      python ml_analysis\ml_project.py
+
+  Repair tool for a damaged script header (diagnose-only unless you add
+  --apply; see docs\SCRIPTS-OVERVIEW.md):
+      python fix_header.py

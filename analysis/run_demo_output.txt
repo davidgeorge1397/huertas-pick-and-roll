@@ -1,0 +1,582 @@
+
+==============================================================================
+STEP 1 - OBJECTIVE AND HYPOTHESIS
+==============================================================================
+
+SUBJECT
+  Marcelinho Huertas (Lenovo Tenerife), pick-and-roll ball handler,
+  2025-2026 Liga ACB season.
+
+WHY THIS SUBJECT
+  Screening all 314 player-team rows of the pick-and-roll table, Huertas handled
+  664 direct picks as the ball handler (volume rank 1) at 0.914 points per pick
+  (rank 1 of the 26 handlers with at least 250 picks). Being best at both volume and
+  efficiency is unusual, so it is worth asking whether the production is robust
+  or whether it depends on opponents defending him a particular way.
+
+BUSINESS / SPORTING QUESTION
+  If you have to play against Lenovo Tenerife next week, how do you defend
+  Huertas? And if you are Lenovo Tenerife, which coverage should you attack?
+
+HYPOTHESIS (H1)
+  Huertas' pick-and-roll production is SCHEME-DEPENDENT: his efficiency varies
+  materially by the coverage the defence plays, and at least one common
+  coverage suppresses him below the average efficiency of the peer group
+  (the high-volume handlers of step 3A).
+
+NULL HYPOTHESIS (H0)
+  His efficiency is essentially flat across coverages - he is coverage-proof and
+  there is no exploitable defensive answer.
+
+HOW WE WILL DECIDE
+  1. Compare his points-per-pick against each of the five coded coverages
+     (over / under / switch / ice / blitz) with his own season baseline. Only
+     coverages with at least 20 picks are trusted.
+  2. Benchmark him against the peer group of high-volume handlers so the
+     comparison is relative, not absolute.
+  3. Check whether the effect is a shot-making fluke or a decision/role change,
+     by splitting shooting, passing, assists and turnovers per coverage.
+  4. Verify the mechanism on raw 25 fps tracking data in a game we have
+     positions for, so the conclusion is not purely aggregate-driven.
+
+DECISION RULE (the one the code applies in step 3B.3)
+  We reject H0 if the spread between his best and worst trusted coverage exceeds
+  0.15 points per pick (about 21% of the 0.715 peer average). Nothing else
+  enters the rule. The peer-group cross-check (3B.4) and the Wilson intervals
+  (3C.5) are reported next to it to show how far the finding can be trusted: the
+  best-minus-worst gap of noisy estimates is biased upwards, so a pass on the
+  threshold alone is not proof.
+
+
+==============================================================================
+STEP 2 - DATA COLLECTION, QUALITY AND PREPARATION
+==============================================================================
+
+2.1 Sources inventory
+---------------------
+SkillCorner Open Data - Basketball, Liga ACB 2025-2026 (public dataset).
+file                                   rows     cols grain
+acb_shotsaggregates_20252026.csv        326      308 player-team-season
+acb_picksaggregates_20252026.csv        319      684 player-team-season
+acb_drivesaggregates_20252026.csv       301       71 player-team-season
+dynamic_events.json                      10   20 fam per-game event bundle
+tracking_data.jsonl.gz                   10   25 fps per-frame positions
+
+2.2 Data quality checks performed
+---------------------------------
+(a) Duplicate player ids .......... 9 people carry two ids (18 rows in
+                                    player_id_aliases.csv); merging them
+                                    does not change the 26-handler peer group
+(b) Traded-player 'total' rows ..... 5 found and EXCLUDED from all sums
+(c) Grain uniqueness .............. 314 rows, 314 unique player-team keys, 0 duplicates
+(d) Coverage split integrity ...... 22085 total picks vs 22083 summed across
+                                    coverages (99.99% accounted)
+
+2.3 Ground-truth validation - can we trust the event layer?
+-----------------------------------------------------------
+Rebuilding every final score from tracking-derived shots + free throws
+(the dataset's KNOWN_ISSUES.md warns against using chances.ptsScored)
+and comparing it with the official score in data/matches.json.
+gameId     score rebuilt from events                      vs official
+114086     Bitci Baskonia 97 / Dreamland Gran Canaria 75  OK
+114099     Basquet Girona 77 / San Pablo Burgos 71        OK
+114169     CB UCAM Murcia 80 / Club Joventut Badalona 77  OK
+114234     Leche Rio Breogan 88 / Casademont Zaragoza 84  OK
+114243     Coviran Granada 68 / BAXI Manresa 83           OK
+178442     BC MoraBanc Andorra 98 / Bilbao Basket 102     OK
+179612     Valencia BC 96 / Malaga 89                     OK
+184439     Lenovo Tenerife 95 / Real Madrid 90            OK
+188630     Dreamland Gran Canaria 69 / BC Barcelona 91    OK
+191313     Leche Rio Breogan 94 / Casademont Zaragoza 95  OK
+
+10 of 10 games rebuild the official final score exactly.
+
+2.4 Preparation rules applied throughout this project
+-----------------------------------------------------
+  - Exclude team_name == 'total' rows (traded players) from every aggregation.
+  - Use points per pick / points per shot, never raw FG%, so 2s and 3s compare.
+  - Pick aggregates count DIRECT picks only, per the data dictionary.
+  - Minimum-volume gates: >= 250 picks for the peer group, >= 20 picks for a coverage.
+  - Wilson 95% intervals on the screen-score rates by coverage (3C.5).
+  - Tracking read as a stream; speeds use directly detected positions only
+    (isDetected == 1), distances use every tracked frame with a jump guard.
+
+==============================================================================
+STEP 3A - LEAGUE CONTEXT: IS THE SUBJECT ACTUALLY SPECIAL?
+==============================================================================
+
+3A.1 Pick-and-roll usage - handlers with 250+ direct picks (n=26)
+-----------------------------------------------------------------
+handler                  team                    picks     PPP  volume
+Marcelinho Huertas       Lenovo Tenerife           664   0.914  ########################## <<<
+Dominik Mavra            Leche Rio Breogan         602   0.757  ########################
+DeWayne Russell          Leche Rio Breogan         573   0.794  ######################
+Shannon Evans            BC MoraBanc Andorra       572   0.715  ######################
+Otis Livingston II       Basquet Girona            567   0.794  ######################
+David Dejulius           CB UCAM Murcia            563   0.794  ######################
+Melwin Jan Pantzar       Bilbao Basket             531   0.597  #####################
+Bruno Fitipaldo          Lenovo Tenerife           427   0.689  #################
+Cameron Hunt             Club Joventut Badalona    404   0.730  ################
+Lluis Costa              Coviran Granada           395   0.663  ###############
+Ricky Rubio              Club Joventut Badalona    391   0.655  ###############
+Facundo Campazzo         Real Madrid               386   0.863  ###############
+Jonathan Rousselle       Coviran Granada           370   0.684  ##############
+Kendrick Perry           Malaga                    362   0.754  ##############
+Jaime Fernandez Bernabe  Lenovo Tenerife           357   0.804  ##############
+Trae Bell-Haynes         Casademont Zaragoza       322   0.543  #############
+Marco Spissu             Casademont Zaragoza       305   0.551  ############
+Trent Forrest            Bitci Baskonia            294   0.578  ############
+Raul Neto                San Pablo Burgos          287   0.756  ###########
+Jean Claudio Montero     Valencia BC               286   0.692  ###########
+Michael Forrest          CB UCAM Murcia            285   0.782  ###########
+Theo Maledon             Real Madrid               285   0.614  ###########
+James Batemon            ICG Forca Lleida          283   0.671  ###########
+Jose Ignacio Vildoza     Basquet Girona            275   0.716  ###########
+Ludvig Hakanson          Club Joventut Badalona    270   0.585  ###########
+Kevin Punter             BC Barcelona              255   0.890  ##########
+
+3A.2 Efficiency within that peer group
+--------------------------------------
+peer group average PPP ........ 0.715
+peer group best / worst ....... 0.914 / 0.543
+Marcelinho Huertas ............ 0.914  -> rank 1 of 26
+advantage over peer average ... +0.199 PPP (+27.9%)
+
+Volume x efficiency correlation in the peer group: r = 0.382
+Interpretation: usage and efficiency are only moderately related, so being
+both the highest-volume AND the most efficient handler is unusual,
+not an artefact of the peer-group cut.
+
+==============================================================================
+STEP 3B - HYPOTHESIS TEST: IS THE PRODUCTION SCHEME-DEPENDENT?
+==============================================================================
+
+3B.1 Marcelinho Huertas - how opponents chose to defend him (664 direct picks)
+------------------------------------------------------------------------------
+coverage   picks   share  frequency
+over         431   64.9%  ##############################
+under        119   17.9%  ########
+switch       111   16.7%  ########
+ice            2    0.3%  
+blitz          1    0.2%  
+
+3B.2 His efficiency against each coverage (points per pick)
+-----------------------------------------------------------
+coverage   picks      PPP   vs base  efficiency
+under        119    1.160    +0.246  ##############################
+over         431    0.907    -0.007  #######################
+switch       111    0.676    -0.238  #################
+
+(coverages under 20 picks suppressed as unreliable: ice n=2, blitz n=1)
+
+3B.3 Verdict on the hypothesis
+------------------------------
+best coverage for him ......... under   1.160 PPP (n=119)
+worst coverage for him ........ switch  0.676 PPP (n=111)
+SPREAD ........................ 0.484 PPP
+decision threshold ............ 0.150 PPP
+approx. standard error ........ 0.127 PPP  (spread / SE = 3.8; assumes the variance
+                                of one pick's points is about p*(2-p))
+peer group average ............ 0.715 PPP
+
+=> H0 REJECTED. The spread of 0.484 exceeds the 0.150 threshold.
+   Marcelinho Huertas is materially scheme-dependent: defending him with 'switch'
+   costs him 0.484 points per pick versus 'under'.
+   Against 'switch' he drops to 0.676, BELOW the 0.715 peer average -
+   i.e. the league's best handler becomes a below-average one.
+
+3B.4 Is the effect real or a small-sample illusion? Peer-group cross-check
+--------------------------------------------------------------------------
+If 'switch' coverage genuinely suppresses handlers, the whole peer group
+should show the same direction - not just our subject.
+handler                  n_switch   switch  overall     delta
+Marcelinho Huertas           111    0.676    0.914    -0.238 <<<
+Dominik Mavra                100    0.590    0.757    -0.167
+DeWayne Russell              104    0.798    0.794    +0.004
+Shannon Evans                 70    0.629    0.715    -0.086
+Otis Livingston II           111    0.739    0.794    -0.055
+David Dejulius               103    0.825    0.794    +0.031
+Melwin Jan Pantzar           105    0.619    0.597    +0.022
+Bruno Fitipaldo               72    0.639    0.689    -0.050
+Cameron Hunt                  58    0.845    0.730    +0.115
+Lluis Costa                   57    0.667    0.663    +0.003
+Ricky Rubio                   58    0.569    0.655    -0.086
+Facundo Campazzo              42    0.619    0.863    -0.244
+Jonathan Rousselle            51    0.667    0.684    -0.017
+Kendrick Perry                58    1.103    0.754    +0.349
+Jaime Fernandez Bernabe       68    0.618    0.804    -0.186
+Trae Bell-Haynes              49    0.490    0.543    -0.054
+Marco Spissu                  42    0.500    0.551    -0.051
+Trent Forrest                 71    0.718    0.578    +0.140
+Raul Neto                     33    0.727    0.756    -0.029
+Jean Claudio Montero          56    0.554    0.692    -0.139
+Michael Forrest               56    0.804    0.782    +0.021
+Theo Maledon                  52    0.596    0.614    -0.018
+James Batemon                 50    0.680    0.671    +0.009
+Jose Ignacio Vildoza          47    0.723    0.716    +0.007
+Ludvig Hakanson               35    0.600    0.585    +0.015
+Kevin Punter                  57    0.965    0.890    +0.075
+
+14 of 26 qualifying handlers are WORSE against 'switch' than their own baseline.
+peer-group mean effect ........ -0.024 PPP (std dev 0.122)
+Marcelinho Huertas ............ -0.238 PPP  -> z = -1.75, rank 2 of 26 (1 = most hurt)
+
+HONEST READING OF THIS TABLE:
+  The league-wide 'switch' effect is SMALL (-0.024 PPP on average) and only
+  14 of 26 handlers are hurt by it - so 'switch everything' is NOT a general
+  answer to ACB pick-and-roll.
+  Some handlers (Kendrick Perry +0.349, Trent Forrest +0.140)
+  actually do better against it than their own baseline.
+  What makes the finding interesting is that our subject is an EXTREME case:
+  at -0.238 he is 1.75 standard deviations below the peer mean and the
+  2nd-most-punished handler of 26. If real, that makes it actionable as a
+  scouting instruction rather than a league-wide truism.
+  Noise warning: at these sample sizes one handler's delta carries a standard
+  error of roughly 0.11 PPP (his own: 0.09), the same order as the 0.12 spread
+  across handlers. So part of the spread is sampling noise and the z-score above
+  overstates how unusual he is. ml_analysis/ml_project.py (Model 2) shows what
+  a shrinkage estimate does to his number.
+  Caveat: n=111 picks vs switch is a moderate sample. The direction is solid;
+  the exact magnitude should be re-checked as more season data arrives.
+
+==============================================================================
+STEP 3C - MECHANISM: WHY DOES 'SWITCH' WORK ON HIM?
+==============================================================================
+
+3C.1 Role split - what he does with the ball, by coverage
+---------------------------------------------------------
+coverage   picks   shoot%    pass%  assist%      TO%   score%
+over         431    42.0%    50.8%    15.1%    10.4%    27.1%
+under        119    45.4%    47.1%    17.6%     6.7%    34.5%  <- best
+switch       111    28.8%    64.9%    17.1%    12.6%    10.8%  <- worst
+
+3C.2 Shot profile and conversion, by coverage
+---------------------------------------------
+coverage  2pt rate  3pt rate     FG2%     FG3%
+over         92.8%      7.2%    66.7%    38.5%
+under        77.8%     22.2%    81.0%    58.3%  <- best
+switch       68.8%     31.2%    31.8%    50.0%  <- worst
+
+3C.3 Passing quality - does the coverage break the playmaking?
+--------------------------------------------------------------
+coverage   picks    assist% to screener%  assist opp%
+over         431      15.1%         8.6%        23.7%
+under        119      17.6%         7.6%        26.9%
+switch       111      17.1%        10.8%        34.2%
+
+3C.4 Where the screen is set matters too
+----------------------------------------
+location      picks       PPP score rate
+middle          515     0.950    26.8%
+wing             82     0.854    20.7%
+stepUp           67     0.716    22.4%
+
+3C.5 Is the gap noise? Wilson 95% confidence intervals on the score rate
+------------------------------------------------------------------------
+coverage   picks    score%       95% interval
+over         431     27.1%     23.2% to  31.5%
+under        119     34.5%     26.5% to  43.4%  <- best
+switch       111     10.8%      6.3% to  18.0%  <- worst
+The interval for 'switch' lies entirely below all the others: the gap in how often
+he scores is not a small-sample illusion.
+
+==============================================================================
+STEP 3D - VERIFICATION ON RAW EVENTS AND 25 FPS TRACKING
+==============================================================================
+Game 184439: Real Madrid vs Lenovo Tenerife (2026-04-19)
+Subject playerId = 59122. This lets us audit the aggregate claim against raw events.
+
+3D.1 Every pick he handled in this game, with coverage and outcome
+------------------------------------------------------------------
+picks involving him as handler: 58 (direct: 38)
+prd  clock   coverage  location  region     outcomes
+1    575.7   under     middle    far        FGM
+1    573.6   over      stepUp    middle thr FGM
+1    570.1   over      middle    middle thr FGM
+1    569.4   over      middle    middle thr FGM
+1    455.8   under     middle    far        FGM
+1    454.7   under     middle    middle thr FGM
+1    452.5   over      middle    middle two FGM
+1    142.3   over      middle    middle thr FGM
+1    77.2    over      middle    middle thr ASTF,PASS
+1    39.8    over      middle    middle thr AST0,PASS,PASS_SCR
+2    363.6   over      middle    middle thr BLK,FGX
+2    293.2   over      middle    middle thr FGM
+2    142.4   over      middle    middle thr ASTF,PASS,PASS_SCR
+3    578.9   under     wing      left wing  FGM
+3    572.5   over      stepUp    middle thr FGM
+3    508.5   over      middle    middle thr FGX
+3    504.3   under     middle    middle thr FGX
+3    502.3   over      middle    middle thr FGX
+3    449.5   over      middle    middle two AST,AST2,PASS,PASS_SCR
+3    187.8   under     wing      far        FGM
+3    186.2   over      middle    middle thr FGM
+3    131.4   under     stepUp    middle thr ASTF,PASS,PASS_SCR
+3    107.5   under     wing      middle thr AST2,PASS
+3    106.1   over      middle    middle two AST2,PASS
+3    103.2   over      middle    middle thr AST2,PASS
+3    67.3    over      middle    middle thr ASTF,PASS
+3    63.7    switch    middle    middle thr ASTF,PASS,PASS_SCR
+4    591.0   over      stepUp    left wing  AST0,PASS,PASS_SCR
+4    392.9   switch    middle    middle thr AST,AST3,PASS
+4    388.8   switch    middle    middle two AST,AST3,PASS,PASS_SCR
+4    235.5   switch    middle    middle thr PASS,PASS_SCR
+4    187.7   under     middle    middle thr FOUL,FOU_S
+4    163.2   under     middle    middle thr FGM,FGM3
+4    159.0   over      middle    middle thr FGM,FGM3
+4    158.1   over      middle    middle two FGM,FGM3
+4    151.6   over      stepUp    left wing  FGM,FGM3
+4    76.5    over      middle    middle thr AST0,PASS
+4    48.6    over      middle    middle thr FGM,TMO
+
+3D.2 Single-game coverage summary (tiny sample - mechanism, not proof)
+----------------------------------------------------------------------
+coverage    picks  tagged FGM  tagged TO
+over           24          12          0
+under          10           6          0
+switch          4           0          0
+Tags cover the rest of the chance, so several picks can share one basket:
+the 18 FGM-tagged picks come from 8 distinct chances (see 3D.3 for his shots).
+
+3D.3 Shots he took in this game, with tracking-measured defender distance
+-------------------------------------------------------------------------
+prd  clock   type           3pt      dist ft   defDist     made
+1    566.1   postFadeaway   no          10.6       4.9      YES
+1    535.3   dribblePullUp  no          15.9       3.2       no
+1    450.9   dribblePullUp  no          13.2       2.5      YES
+1    140.4   dribblePullUp  no          16.4       2.3      YES
+1    49.2    dribblePullUp  no          18.4       3.4       no
+2    588.1   dribblePullUp  no          11.5       5.5      YES
+2    509.8   layup          no           1.7       4.9      YES
+2    360.4   postFadeaway   no          12.0       5.5       no
+2    290.9   dribblePullUp  no          16.5       4.5      YES
+3    568.7   dribblePullUp  no          19.2       7.3      YES
+3    500.8   dribblePullUp  no          14.9       6.0       no
+3    400.5   floater        no          14.6       8.1      YES
+3    183.8   dribblePullUp  no          13.8       4.1      YES
+4    349.3   dribblePullUp  no          14.3       4.5       no
+4    229.1   catchAndShoot  yes         23.4      11.0       no
+4    149.9   dribblePullUp  yes         24.3       5.4      YES
+4    45.8    floater        no          14.5       6.3      YES
+
+mean closest-defender distance on his shots: 5.26 ft
+league-wide mean for all shots (from the same 10 games): 4.38 ft
+
+3D.4 Tracking-level check: is he physically able to beat a switch?
+------------------------------------------------------------------
+A switch leaves him isolated against a bigger, slower defender. The counter
+is to attack that mismatch off the dribble, which requires burst speed.
+Streaming the 25 fps tracking file for game 184439 to measure his movement...
+
+speed statistics use isDetected == 1 positions only (seen on the broadcast);
+frames and distance use every tracked frame (steps of 2 ft or more are ignored).
+frames tracked on court ....... 50192 (33.5 min of video presence)
+distance covered .............. 11175 ft
+mean speed .................... 5.76 ft/s
+p95 speed ..................... 13.49 ft/s
+top speed (p99.9, outlier-safe) 19.62 ft/s
+
+Among the 23 substantially-tracked players in this game, his p95 speed
+ranks 18 of 23 - 22% of them are slower (100% would mean the fastest).
+
+INTERPRETATION: he is in the slowest third of the players on the floor. That is
+consistent with a physical reason why 'switch' works - it removes the screen
+advantage and asks him to beat a defender one-on-one with speed he does not
+have. His game is timing, angles and passing, all of which need the screen to
+function. One game is thin evidence, so read this as a hint, not a proof.
+
+==============================================================================
+STEP 4 - VISUALISATIONS
+==============================================================================
+
+4.1 The headline chart: his efficiency by coverage, best to worst
+-----------------------------------------------------------------
+points per pick, by coverage (each block = 0.026 PPP)
+
+  under    |############################################   1.160  (n=119)
+  over     |###################################            0.907  (n=431)
+  switch   |##########################                     0.676  (n=111)
+  season   |...................................            0.914
+  peer avg |...........................                    0.715
+           +----------------------------------------------
+            0.00      0.25     0.50      0.75     1.00
+
+4.2 Usage vs vulnerability - the strategic picture
+--------------------------------------------------
+Opponents played the coverage he BEATS (under, 1.160 PPP) 17.9% of the time,
+and the coverage that STOPS him (switch, 0.676) only 16.7% of the time,
+while defaulting to 'over' 64.9% of the time at a neutral 0.907.
+
+coverage      usage   his PPP     assessment
+under         17.9%     1.160    GIFT to him
+over          64.9%     0.907 neutral default
+switch        16.7%     0.676       SOLUTION
+
+Scatter: coverage usage (x) vs his efficiency (y); one row = 0.05 PPP, one column = 2%
+  PPP 1.20 |                                    
+  PPP 1.15 |         U                          
+  PPP 1.10 |                                    
+  PPP 1.05 |                                    
+  PPP 1.00 |                                    
+  PPP 0.95 |                                    
+  PPP 0.90 |                                O   
+  PPP 0.85 |                                    
+  PPP 0.80 |                                    
+  PPP 0.75 |                                    
+  PPP 0.70 |        S                           
+  PPP 0.65 |                                    
+  PPP 0.60 |                                    
+           +------------------------------------
+            0%   10%  20%  30%  40%  50%  60%  70%
+  U = under   O = over   S = switch
+  The exploitable gap: S sits low and to the left. It works, yet it is used
+  on only 16.7% of his picks (over: 64.9%).
+
+4.3 Shot chart - where his shots come from
+------------------------------------------
+All shots by Marcelinho Huertas across the 10 tracked games,
+plotted on the half court he attacks.
+  O = made, x = missed, * = both at that spot. Hoop marked H.
+  +----------------------------------------------------+
+  |                                                    |
+  |                    O                               |
+  |                                                    |
+  |                O                                   |
+  |                                                    |
+  |       x  O    O                                    |
+  |                   O                                |
+  |                       *                            |
+  |                                                    |
+  |      H  O            xO                            |
+  |                                                    |
+  |                     x O                            |
+  |                                                    |
+  |       O              x                             |
+  |                                                    |
+  |                        x                           |
+  |                                                    |
+  |                                                    |
+  |                                                    |
+  +----------------------------------------------------+
+   baseline                                    midcourt
+
+17 shots from 1 of the 10 tracked games (184439), 11 made (64.7%).
+
+==============================================================================
+STEP 5 - CONCLUSIONS AND RECOMMENDATIONS
+==============================================================================
+
+5.1 Answer to the original question
+-----------------------------------
+HYPOTHESIS H1 (production is scheme-dependent) is SUPPORTED.
+H0 (coverage-proof) is REJECTED.
+
+Marcelinho Huertas is the best pick-and-roll handler in Liga ACB 2025-2026 by
+both volume (664 direct picks, #1) and efficiency (0.914 PPP, #1 of 26).
+But that number is an average of 3 very different situations:
+  - vs UNDER  (119 picks): 1.160 PPP - the best of any peer against any coverage
+  - vs OVER   (431 picks): 0.907 PPP - above the 0.715 peer average
+  - vs SWITCH (111 picks): 0.676 PPP - below the 0.715 peer average
+
+The 0.484 PPP gap between his best and worst coverage is 3.2x the
+0.150 decision threshold set in the script.
+
+5.2 Why it may happen - the mechanism the data is consistent with
+-----------------------------------------------------------------
+1. A switch removes the screen advantage that his game is built on.
+2. He stops shooting: shot rate falls from 42.0% (over) / 45.4% (under) to
+   28.8% vs switch, and his pass rate jumps to 64.9%. He defers, not attacks.
+3. When he does shoot, he finishes worse: 2-point FG drops to 31.8% vs switch,
+   from 66.7% (over) and 81.0% (under) - a big drop, though on few attempts.
+4. His shot mix moves out: his 3-point shot rate rises to 31.2% vs switch
+   from 7.2% vs over - a higher-variance mix of shots.
+5. Turnovers rise to 12.6% (from 6.7% vs under); the cause is not measured.
+6. Tracking is consistent with a physical reason: his p95 speed ranks 18th of 23
+   tracked players in game 184439 (one game only, so a hint, not proof).
+   He may struggle to beat a switched big one-on-one.
+
+Note the nuance: his assist rate does NOT fall vs switch (17.1% vs 17.6% vs under),
+and his assist-opportunity rate actually RISES to 34.2%, his highest. He keeps
+creating chances - they simply get converted less often. So the data suggest the
+coverage does not break his vision; it hurts his own finishing and pushes the
+offence through less reliable shooters. (Association, not proof of cause.)
+
+5.3 Scouting report - if you are defending Lenovo Tenerife
+----------------------------------------------------------
+PRIMARY INSTRUCTION
+  Switch every on-ball screen involving Huertas, including guard-guard
+  screens. Accept the size mismatch - the (single-game) tracking evidence
+  hints that he cannot exploit it with speed.
+
+DO NOT
+  Play 'under' on his screens. It is the worst option for the defence:
+  1.160 PPP, the best of any peer against any coverage.
+  It concedes the two-point shots he converts at 81.0%.
+
+SECONDARY
+  Force the screen off-centre. He produces 0.950 PPP on middle picks
+  (77.6% of his volume) but only 0.716 on stepUp picks (n=67). Deny the middle.
+
+EXPECTED VALUE OF THE CHANGE
+  He runs 24.6 direct picks per game; 4.4 defended 'under', 16.0 defended 'over'.
+  Switching those instead of the current mix would save:
+    - on the 'under' picks: 4.4 x (1.160 - 0.676) = 2.1 pts/game
+    - on the 'over' picks : 16.0 x (0.907 - 0.676) = 3.7 pts/game
+  TOTAL ~5.8 points per game conceded less on his picks alone.
+  Context: the 10 sample games were decided by 8.9 points on average, and
+  5 of them by 5 points or fewer (1, 3, 4, 4, 5), so an intervention worth
+  ~6 points per game is large relative to those margins.
+  Caveats: (a) it assumes he does not adapt, and a player of his quality
+  will counter, so treat this as an upper bound for a first meeting;
+  (b) switching creates costs elsewhere (mismatches for the screener,
+  worse rebounding position) that this offence-only data cannot price;
+  (c) the worst coverage was picked after looking at the same data, so part
+  of the gap is selection bias; (d) the empirical-Bayes shrinkage in
+  ml_analysis/ml_project.py (Model 2) shrinks his raw effect, so the figure
+  above is best read as an upper bound.
+
+5.4 If you are Lenovo Tenerife - the counter
+--------------------------------------------
+  - Re-screen immediately after the switch to force a second rotation
+    before the defence settles.
+  - Use him as the SCREENER occasionally, inverting the mismatch.
+  - His assist-opportunity rate vs switch is 34.2%, his highest, so the
+    looks are being created. Put better finishers in those spots rather
+    than asking him to score.
+  - Attack switches early in the shot clock before the big is set.
+
+5.5 Recruitment / roster relevance
+----------------------------------
+  - Profile: elite screen-dependent creator, not a self-sufficient isolation
+    scorer. Value is highest on a roster that can set good screens and space
+    the floor, and lowest on a roster that needs a guard to win one-on-one.
+  - Physical risk: speed is measured in one game only, so no trend is known.
+    If he slows down with age, the vulnerability to 'switch' could widen -
+    a risk to price into a multi-year contract.
+  - The transferable scouting metric here is 'PPP spread across coverages'.
+    A low-spread handler is scheme-proof and safer to acquire; a high-spread
+    handler is matchup-dependent and can be neutralised in a playoff series,
+    where the same opponent gets several games in a row to find the answer.
+
+5.6 Limitations - stated honestly
+---------------------------------
+  - Aggregates are offence-only; this says nothing about his defence.
+  - n=111 picks vs switch: enough for direction, not for a precise number.
+  - Coverage labels come from a model, not a human coach; edge cases
+    (soft switch vs true switch) may be blurred.
+  - The peer-group cross-check shows the 'switch' effect is NOT league-wide
+    (mean -0.024 PPP). This is a player-specific finding and must not be
+    generalised into 'switching beats pick-and-roll'. Even for him, sampling
+    noise on a single delta is about as large as the spread across handlers.
+  - Too few picks to judge: ice (2 picks), blitz (1 pick). We genuinely do not
+    know how he handles them - a real gap for a scouting department to fill.
+  - 293 of 327 season games are included, so some fixtures are missing.
+
+5.7 Next steps
+--------------
+  1. Split the analysis by opponent to see which coaches already use 'switch'.
+  2. Track a time trend - is his 'switch' efficiency falling across the season?
+  3. Extend to his main screener, Giorgi Shermadini (21 of his 38 direct
+     picks in the tracked game), to evaluate the pairing, not the man.
+  4. Build the 'coverage spread' metric for all 26 handlers as a reusable
+     scouting index.
